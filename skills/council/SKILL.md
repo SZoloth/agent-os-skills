@@ -1,3 +1,8 @@
+---
+name: council
+description: Query multiple AI assistants (Gemini, Codex, Amp) in parallel to get diverse perspectives when stuck, brainstorming, or validating decisions. This skill should be used when the user says "query the council", "ask the council", or needs fresh viewpoints from different AI models.
+---
+
 # Council Skill
 
 Query multiple AI assistants (Gemini, Codex, Amp) in parallel to get diverse perspectives, recommendations, and questions when stuck or brainstorming.
