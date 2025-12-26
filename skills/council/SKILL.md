@@ -25,19 +25,62 @@ Before querying, assemble:
 2. **Relevant context** - Key constraints, goals, what we've tried
 3. **What kind of input we want** - Recommendations? Questions? Alternative approaches?
 
-### Step 2: Execute Parallel Queries
+### Step 2: Check Available Tools
 
-Run all three CLI tools in parallel using Bash. Each query should include the same context but request that AI's unique perspective.
+Before querying, verify which CLIs are available:
 
 ```bash
-# Template - run these in parallel
-gemini "CONTEXT_AND_QUESTION" -o text 2>&1 &
-codex exec "CONTEXT_AND_QUESTION" 2>&1 &
-amp -x "CONTEXT_AND_QUESTION" --no-ide 2>&1 &
-wait
+# Check which tools are installed
+TOOLS=()
+command -v gemini &>/dev/null && TOOLS+=("gemini")
+command -v codex &>/dev/null && TOOLS+=("codex")
+command -v amp &>/dev/null && TOOLS+=("amp")
+
+if [ ${#TOOLS[@]} -eq 0 ]; then
+  echo "❌ No council tools available (gemini, codex, amp)"
+  exit 1
+fi
+
+echo "✓ Available: ${TOOLS[*]}"
 ```
 
-### Step 3: Query Format
+### Step 3: Execute Parallel Queries with Fallback
+
+Run available CLI tools in parallel. Each query should include the same context but request that AI's unique perspective.
+
+```bash
+# Template with error handling and fallback
+declare -A RESPONSES
+
+# Run available tools in parallel with timeout
+for tool in "${TOOLS[@]}"; do
+  (
+    case "$tool" in
+      gemini)
+        timeout 30 gemini "CONTEXT_AND_QUESTION" -o text 2>&1 | head -c 5000
+        ;;
+      codex)
+        timeout 30 codex exec "CONTEXT_AND_QUESTION" 2>&1 | head -c 5000
+        ;;
+      amp)
+        timeout 30 amp -x "CONTEXT_AND_QUESTION" --no-ide 2>&1 | head -c 5000
+        ;;
+    esac
+  ) > "/tmp/council_${tool}_output.txt" 2>&1 &
+done
+wait
+
+# Collect responses (skip failed ones)
+for tool in "${TOOLS[@]}"; do
+  if [ -s "/tmp/council_${tool}_output.txt" ]; then
+    RESPONSES[$tool]=$(cat "/tmp/council_${tool}_output.txt")
+  else
+    RESPONSES[$tool]="[No response or timeout]"
+  fi
+done
+```
+
+### Step 4: Query Format
 
 Structure each query like this:
 
@@ -62,7 +105,7 @@ Please provide:
 Be concise but thorough. Focus on actionable insights.
 ```
 
-### Step 4: Synthesize Responses
+### Step 5: Synthesize Responses
 
 After collecting all responses:
 1. Identify **common themes** across all three
@@ -97,12 +140,24 @@ Which approach would you recommend and why? What are we not thinking about?"
 wait
 ```
 
-## Notes
+## Troubleshooting
 
-- **Amp connectivity**: Amp may have network timeouts or credit issues. If it fails, continue with Gemini + Codex (two perspectives is still valuable)
-- **macOS timeout**: The `timeout` command isn't available on macOS by default. Run queries in background with `&` and `wait`, or install coreutils (`brew install coreutils`) for `gtimeout`
-- **Tool access**: These CLIs may try to use tools; use `--no-ide` for Amp, Codex exec is already sandboxed
-- **Cost awareness**: Each query uses API credits for those services
+| Issue | Solution |
+|-------|----------|
+| "No council tools available" | Install at least one: `brew install gemini` or `pip install google-generativeai` |
+| Tool times out | Increase timeout value in script (default: 30s) or reduce query complexity |
+| Only 1-2 perspectives available | Still valuable! Council works with any subset of tools |
+| Output too long | Script truncates at 5000 chars per tool; increase if needed |
+| Failed tool doesn't block execution | Script marks as "[No response or timeout]" and continues |
+
+## Technical Details
+
+- **Tool Availability**: Script auto-detects which CLIs are installed and queries only available tools
+- **Timeout Protection**: Each query has 30-second timeout to prevent hangs
+- **Parallel Execution**: All queries run simultaneously for speed
+- **Response Truncation**: Long responses limited to 5000 chars per tool (adjust in script if needed)
+- **macOS Note**: Use built-in `timeout` command (available macOS 10.15+) or `brew install coreutils` for `gtimeout`
+- **Cost Awareness**: Each query uses API credits for those services
 - **Models/Providers** (as of Dec 2025):
   - Gemini CLI: Google (Gemini 2.5 Pro)
   - Codex CLI: OpenAI (GPT-5.1)

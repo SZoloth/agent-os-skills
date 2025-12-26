@@ -191,6 +191,36 @@ def title_case_skill_name(skill_name):
     return ' '.join(word.capitalize() for word in skill_name.split('-'))
 
 
+def validate_skill_name(skill_name):
+    """
+    Validate skill name format.
+    
+    Args:
+        skill_name: Name to validate
+        
+    Returns:
+        (is_valid, error_message) tuple
+    """
+    import re
+    
+    if not skill_name:
+        return False, "Skill name cannot be empty"
+    
+    if len(skill_name) > 40:
+        return False, f"Skill name too long ({len(skill_name)} > 40 chars)"
+    
+    if not re.match(r'^[a-z0-9]+(-[a-z0-9]+)*$', skill_name):
+        return False, "Skill name must be lowercase, hyphens, digits only (e.g., 'my-skill-name')"
+    
+    if skill_name.startswith('-') or skill_name.endswith('-'):
+        return False, "Skill name cannot start or end with hyphen"
+    
+    if '--' in skill_name:
+        return False, "Skill name cannot contain consecutive hyphens"
+    
+    return True, None
+
+
 def init_skill(skill_name, path):
     """
     Initialize a new skill directory with template SKILL.md.
@@ -286,6 +316,12 @@ def main():
 
     skill_name = sys.argv[1]
     path = sys.argv[3]
+    
+    # Validate skill name before proceeding
+    is_valid, error_msg = validate_skill_name(skill_name)
+    if not is_valid:
+        print(f"❌ Invalid skill name: {error_msg}")
+        sys.exit(1)
 
     print(f"🚀 Initializing skill: {skill_name}")
     print(f"   Location: {path}")

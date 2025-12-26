@@ -137,18 +137,38 @@ Skip this step only if the skill being developed already exists, and iteration o
 
 When creating a new skill from scratch, always run the `init_skill.py` script. The script conveniently generates a new template skill directory that automatically includes everything a skill requires, making the skill creation process much more efficient and reliable.
 
-Usage:
+#### Using init_skill.py
 
 ```bash
-scripts/init_skill.py <skill-name> --path <output-directory>
+python scripts/init_skill.py <skill-name> --path <output-directory>
 ```
 
-The script:
+**Skill name requirements:**
+- Hyphen-case identifier (e.g., `my-skill`, `data-analyzer`)
+- Lowercase letters, digits, and hyphens only
+- Max 40 characters
+- No leading/trailing hyphens or consecutive hyphens
 
+**Examples:**
+```bash
+python scripts/init_skill.py my-new-skill --path .claude/skills
+python scripts/init_skill.py pdf-editor --path ~/.claude/skills
+python scripts/init_skill.py custom-tool --path /custom/location
+```
+
+**What the script does:**
+- Validates skill name format before creating anything
 - Creates the skill directory at the specified path
 - Generates a SKILL.md template with proper frontmatter and TODO placeholders
 - Creates example resource directories: `scripts/`, `references/`, and `assets/`
 - Adds example files in each directory that can be customized or deleted
+- Makes scripts executable (chmod 755)
+- Prints next steps and validation commands
+
+**Error handling:**
+- If skill directory already exists: exits gracefully
+- If skill name is invalid: prints specific error message
+- If directory creation fails: reports permission or path errors
 
 After initialization, customize or remove the generated SKILL.md and example files as needed.
 
@@ -172,33 +192,74 @@ To complete SKILL.md, answer the following questions:
 2. When should the skill be used?
 3. In practice, how should Claude use the skill? All reusable skill contents developed above should be referenced so that Claude knows how to use them.
 
-### Step 5: Packaging a Skill
+### Step 5: Validating a Skill
 
-Once the skill is ready, it should be packaged into a distributable zip file that gets shared with the user. The packaging process automatically validates the skill first to ensure it meets all requirements:
-
-```bash
-scripts/package_skill.py <path/to/skill-folder>
-```
-
-Optional output directory specification:
+Before packaging, validate the skill structure using `quick_validate.py`:
 
 ```bash
-scripts/package_skill.py <path/to/skill-folder> ./dist
+python scripts/quick_validate.py <path/to/skill-folder>
 ```
 
-The packaging script will:
+**What it checks:**
+- YAML frontmatter format (name, description required)
+- Required files (SKILL.md present)
+- Directory structure (scripts/, references/, assets/ organized correctly)
+- Skill name format (hyphen-case, valid characters)
+- Description quality (not empty, sufficient detail)
+- File permissions (scripts are executable)
 
-1. **Validate** the skill automatically, checking:
-   - YAML frontmatter format and required fields
-   - Skill naming conventions and directory structure
-   - Description completeness and quality
-   - File organization and resource references
+**Example output:**
+```
+✓ SKILL.md exists
+✓ Valid YAML frontmatter
+✓ Skill name format valid
+✓ Description is present and adequate
+✓ Directory structure correct
+✗ scripts/ present but empty - consider if scripts are needed
+✓ Skill validation passed
+```
 
-2. **Package** the skill if validation passes, creating a zip file named after the skill (e.g., `my-skill.zip`) that includes all files and maintains the proper directory structure for distribution.
+If validation fails, it reports specific issues to fix before packaging.
 
-If validation fails, the script will report the errors and exit without creating a package. Fix any validation errors and run the packaging command again.
+### Step 6: Packaging a Skill
 
-### Step 6: Iterate
+Once the skill passes validation, package it into a distributable zip file:
+
+```bash
+python scripts/package_skill.py <path/to/skill-folder>
+```
+
+**Optional output directory:**
+
+```bash
+python scripts/package_skill.py <path/to/skill-folder> ./dist
+```
+
+**What the packaging script does:**
+
+1. **Validates** the skill automatically (same checks as `quick_validate.py`)
+2. **Creates a zip file** named after the skill (e.g., `my-skill.zip`)
+3. **Preserves structure** - maintains scripts/, references/, assets/ organization
+4. **Includes metadata** - adds packaging timestamp and manifest
+5. **Reports** - prints summary of what was packaged
+
+**Example output:**
+```
+Validating: ./my-skill
+✓ Validation passed
+Creating package: my-skill.zip
+✓ Packaged 5 files (SKILL.md, 2 scripts, 1 reference, 1 asset)
+✓ Ready for distribution
+```
+
+**If validation fails:** Exits without packaging and reports specific errors. Fix the issues and run again.
+
+**Packaged skill contents:**
+- All SKILL.md content
+- All files in scripts/, references/, assets/
+- Directory structure preserved for unpacking
+
+### Step 7: Iterate
 
 After testing the skill, users may request improvements. Often this happens right after using the skill, with fresh context of how the skill performed.
 

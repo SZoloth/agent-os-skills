@@ -70,19 +70,34 @@ git commit -m "Update agent-os-skills"
 
 ## Quick Start
 
-### Query the Council
-Say "query the council" or "ask the council" about any decision point:
-- "Let's query the council about our authentication approach"
-- "Ask the council whether we should use Redis or Postgres for this"
+**See [QUICK_REFERENCE.md](QUICK_REFERENCE.md) for a one-page guide on when to use which skill.**
 
-### Dialectic Review
-Before merging significant changes:
-- "Run a dialectic review on this PR"
-- "Validate this implementation against the spec"
+### Common Usage Patterns
+
+**Stuck on a decision?**
+```
+"Query the council about whether we should use Redis or Postgres for this"
+```
+
+**Building a multi-day feature?**
+```
+"Use agentic-os to build a real-time notification system"
+```
+
+**Before merging critical code?**
+```
+"Run dialectic review on this implementation"
+```
 
 ### Create a New Skill
 ```bash
-python .claude/agent-os-skills/skills/skill-creator/scripts/init_skill.py my-skill --path .claude/skills
+python .claude/agent-os-skills/skills/skill-creator/scripts/init_skill.py my-skill-name --path .claude/skills
+```
+
+Then validate and package:
+```bash
+python .claude/agent-os-skills/skills/skill-creator/scripts/quick_validate.py .claude/skills/my-skill-name
+python .claude/agent-os-skills/skills/skill-creator/scripts/package_skill.py .claude/skills/my-skill-name
 ```
 
 ## Requirements

@@ -37,6 +37,8 @@ This skill orchestrates your full agent arsenal into a unified system for tackli
 
 ## The Full Workflow
 
+The 6-phase orchestration. Do all 6 or just 1-4-5 for 80% of the benefit.
+
 ### Phase 0: Check Memory (CASS)
 
 Before anything, search institutional memory:
@@ -53,7 +55,9 @@ Questions to answer:
 
 ### Phase 1: Strategic Planning (GPT-5.1)
 
-Use Codex to generate a comprehensive, granular plan:
+Use Codex to generate a comprehensive, granular plan. Takes 2-5 minutes.
+
+**Goal:** Transform mandate into executable task graph.
 
 ```bash
 MANDATE="[Your big mandate here - be ambitious]"
@@ -84,11 +88,16 @@ Return a structured plan with:
 Be EXHAUSTIVE. Planning is everything."
 
 codex exec "$PLANNING_PROMPT" > plan.md
+cat plan.md
 ```
+
+**Output:** `plan.md` with full architecture and task breakdown
 
 ### Phase 2: Council Review of Plan
 
-Before executing, get diverse perspectives on the plan:
+Get diverse perspectives on the plan. Takes 1-3 minutes.
+
+**Goal:** Catch gaps, risks, and blind spots before execution.
 
 ```bash
 COUNCIL_PROMPT="Review this implementation plan.
@@ -96,47 +105,81 @@ What's missing? What could go wrong? What would you do differently?
 
 $(cat plan.md)"
 
-# Run in parallel
-gemini "$COUNCIL_PROMPT" -o text &
-codex exec "$COUNCIL_PROMPT" &
+# Use Council skill - auto-detects available tools
+gemini "$COUNCIL_PROMPT" -o text > /tmp/gemini_review.txt 2>&1 &
+codex exec "$COUNCIL_PROMPT" > /tmp/codex_review.txt 2>&1 &
 wait
+
+echo "=== Gemini Review ==="
+cat /tmp/gemini_review.txt
+echo -e "\n=== Codex Review ==="
+cat /tmp/codex_review.txt
 ```
 
-Iterate on the plan until Council approves.
+**Decision Point:** Accept plan, or iterate with Council input? 
+- If major issues → revise plan, review again
+- If minor notes → proceed to Phase 3
+- If approved → Phase 3 immediately
+
+**Output:** Validated plan ready for execution
 
 ### Phase 3: Convert to Beads
 
-Transform the plan into tracked tasks:
+Transform the plan into tracked tasks. Takes 10-30 minutes depending on complexity.
+
+**Goal:** Create executable task graph with dependencies and priorities.
 
 ```bash
-# Use Beads viewer skill to create tasks
+# Parse plan.md and create Beads tasks
 # Each task should have:
-# - Clear acceptance criteria
-# - Dependencies marked
-# - Assigned agent (or pool)
-# - Priority score
+# - Clear acceptance criteria (from plan)
+# - Dependencies marked (from dependency graph)
+# - Assigned agent (Claude, Codex, Gemini, or Amp)
+# - Priority score (calculated from dependencies)
+# - Estimated complexity (S/M/L/XL from plan)
+
+# Manual: Use Beads UI to create tasks from plan.md
+# Or programmatic: Parse plan.md and generate task graph JSON
 ```
+
+**Output:** Beads graph with all tasks, dependencies, and assignments ready for execution
 
 ### Phase 4: Agent Swarm Execution
 
-#### Option A: Sequential (Simpler)
+Two execution modes. Choose based on complexity.
 
-One agent at a time, using Council/Dialectic at key points:
+#### Option A: Sequential (Simpler, Recommended for First-Time)
 
+One agent at a time. Includes validation checkpoints.
+
+**Flow:**
+1. Claude Code picks task from Beads
+2. Implements task to acceptance criteria
+3. Commits to git
+4. Marks complete in Beads
+5. Repeat for next highest-priority task
+6. After 3-4 major tasks → Dialectic checkpoint (Phase 5 early)
+
+**When to use:** < 10 tasks, < 2 days, single developer
+
+**Validation at checkpoints:**
+```bash
+# After each major task
+git diff main..feature-branch > /tmp/task_changes.diff
+
+REVIEW_PROMPT="Validate this task implementation against acceptance criteria.
+Criteria: [paste from Beads task]
+Changes: $(cat /tmp/task_changes.diff)
+Any issues?"
+
+gemini "$REVIEW_PROMPT" -o text
 ```
-Claude Code → implements task 1
-    ↓
-Dialectic review (Gemini as Coach)
-    ↓
-Claude Code → implements task 2
-    ↓
-[repeat until done]
-```
 
-#### Option B: Parallel Swarm (With Agent Mail)
+#### Option B: Parallel Swarm (Advanced, With Agent Mail)
 
-Multiple agents working simultaneously:
+Multiple agents working simultaneously on independent tasks.
 
+**Architecture:**
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                    AGENT MAIL HUB                       │
@@ -151,24 +194,66 @@ Multiple agents working simultaneously:
 └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘
 ```
 
-Each agent:
-1. Checks Agent Mail for assignments
-2. Reserves files it will modify
-3. Implements its task
-4. Posts completion to mail
-5. Releases reservations
-6. Picks up next task from Beads priority queue
+**Agent workflow:**
+1. Check Agent Mail for task assignments
+2. Reserve files it will modify (prevents conflicts)
+3. Implement task to acceptance criteria
+4. Push changes and post completion to mail
+5. Release file reservations
+6. Pick up next unassigned task from Beads priority queue
+7. Repeat until all tasks complete
+
+**When to use:** > 10 tasks, > 2 days, multiple agents available, low file contention
+
+**Message format for Agent Mail:**
+```json
+{
+  "type": "task_assignment",
+  "task_id": "beads_123",
+  "assigned_to": "claude_code_01",
+  "priority": 5,
+  "criteria": "[acceptance criteria from Beads]"
+}
+```
+
+**When tasks complete:**
+```json
+{
+  "type": "task_complete",
+  "task_id": "beads_123",
+  "agent": "claude_code_01",
+  "branch": "feature/task-123",
+  "status": "done",
+  "notes": "[any handoff notes]"
+}
+```
+
+**When releasing file reservations:**
+```json
+{
+  "type": "release_files",
+  "agent": "claude_code_01",
+  "files": ["src/api/routes.ts", "tests/api.test.ts"],
+  "completed": true
+}
+```
 
 ### Phase 5: Dialectic Validation
 
-Before declaring victory, run adversarial review:
+Run adversarial review before declaring victory. Takes 5-15 minutes.
+
+**Goal:** Catch anything missed. Get strict feedback before merge.
 
 ```bash
-# Gather all changes
+# Gather all changes since main
 git diff main..feature-branch > /tmp/all-changes.diff
 
+# Collect test results
+npm test > /tmp/test-results.txt 2>&1 || true
+npm run lint >> /tmp/test-results.txt 2>&1 || true
+
 # Full dialectic review
-COACH_PROMPT="You are validating a completed mandate.
+COACH_PROMPT="You are a strict technical coach validating a completed mandate.
 
 ## Original Mandate
 $(cat mandate.md)
@@ -176,46 +261,86 @@ $(cat mandate.md)
 ## Implementation Plan
 $(cat plan.md)
 
-## All Changes
-$(cat /tmp/all-changes.diff)
+## All Changes Made
+$(cat /tmp/all-changes.diff | head -c 10000)  # First 10k chars
 
-## Test Results
-$(npm test 2>&1)
+## Test & Lint Results
+$(cat /tmp/test-results.txt)
 
-Validate STRICTLY against the original mandate and plan.
-- What was promised vs delivered?
-- What's missing?
-- What could break?
-- APPROVE or REJECT with specific issues."
+## Validation Requirements
+1. Was EVERY requirement from the mandate implemented?
+2. Do the changes match the approved plan?
+3. Are there any architectural violations?
+4. What could break in production?
+5. Missing edge cases or tests?
+6. Documentation complete?
 
-gemini "$COACH_PROMPT" -o text
+Respond with:
+- APPROVE (if ready to merge)
+- REVISE (with specific issues to fix)
+- REJECT (if fundamental problems)"
+
+gemini "$COACH_PROMPT" -o text > /tmp/dialectic_review.txt
+cat /tmp/dialectic_review.txt
 ```
+
+**If APPROVE:** Proceed to Phase 6 (Learning)
+**If REVISE:** Fix issues and run Phase 5 again
+**If REJECT:** Major rework needed; iterate with agent on failures
 
 ### Phase 6: Learning Loop (Diary)
 
-After completion, capture learnings:
+After completion, capture learnings. Takes 10-20 minutes.
+
+**Goal:** Document patterns, decisions, and process improvements for next time.
 
 ```markdown
 # Session Diary: [Mandate Name]
+**Date:** 2025-12-18  
+**Duration:** X hours  
+**Status:** COMPLETE
 
 ## What We Built
-[Summary]
+[1-2 sentence summary of what was shipped]
 
-## What Worked
-- [Pattern that succeeded]
-- [Tool combination that was effective]
+## Original Mandate
+[Copy the original mandate statement]
 
-## What Didn't Work
-- [Approach that failed]
-- [Why it failed]
+## What Worked Well ✓
+- [Specific pattern, tool, or process that succeeded]
+  - Why: [brief explanation]
+  - Reuse for: [future situations]
+- [Another success]
+
+## What Didn't Work ✗
+- [Approach that failed or took longer than expected]
+  - Why: [root cause]
+  - Don't repeat for: [future contexts]
+- [Another failure]
+
+## Process Insights
+- Planning time vs execution time ratio: [what we learned]
+- Best tool combination: [which agents worked well together]
+- Bottlenecks encountered: [coordination issues, tool timeouts, etc.]
 
 ## For Next Time
-- [Insight to remember]
-- [Process improvement]
+- [Process improvement to try]
+- [Tool or workflow to add]
+- [Risk to watch out for]
 
 ## CASS Keywords
-[Terms to help find this session later]
+[Search terms to find this session: mandate-type, tech-stack, problems-solved]
+
+## Metrics
+- Total time: X hours
+- Phases completed: [0-6]
+- Agents involved: [list]
+- Lines of code: X
+- Tests added: X
+- Iterations needed: X
 ```
+
+**Store in:** `diary/mandate-name-YYYYMMDD.md`
 
 ## Trigger Conditions
 
